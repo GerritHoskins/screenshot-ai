@@ -614,7 +614,7 @@ async function loadSettings(): Promise<void> {
   }
 
   // Load diagnostics
-  appVersion.textContent = '1.0.0'; // TODO: Get from package.json
+  appVersion.textContent = __APP_VERSION__;
   appPlatform.textContent = navigator.platform;
   
   // Get settings path

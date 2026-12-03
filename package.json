@@ -79,6 +79,9 @@
       "createStartMenuShortcut": true
     }
   },
+  "overrides": {
+    "tar": "^8.1.0"
+  },
   "engines": {
     "node": "^22.14.0 || ^24.0.0 || >=26.0.0"
   },

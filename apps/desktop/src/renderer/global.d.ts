@@ -14,6 +14,9 @@ export type {
 } from '../preload/index';
 
 declare global {
+  /** App version from package.json, inlined at build time by electron-vite. */
+  const __APP_VERSION__: string;
+
   interface Window {
     api: ExposedAPI;
     overlayApi: {
