@@ -1,5 +1,10 @@
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite';
+import { readFileSync } from 'fs';
 import { resolve } from 'path';
+
+const { version: appVersion } = JSON.parse(
+  readFileSync(resolve(__dirname, 'package.json'), 'utf8'),
+) as { version: string };
 
 const rootSrc = resolve(__dirname, 'src');
 const outDir = resolve(__dirname, 'dist');
@@ -53,6 +58,9 @@ export default defineConfig({
   },
   renderer: {
     root: resolve(__dirname, 'apps/desktop/src/renderer'),
+    define: {
+      __APP_VERSION__: JSON.stringify(appVersion),
+    },
     build: {
       outDir: resolve(outDir, 'renderer'),
       rollupOptions: {
