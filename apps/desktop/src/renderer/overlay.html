@@ -1,5 +1,5 @@
 <!doctype html>
-<html>
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' ws://localhost:* ws://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'" />
@@ -14,9 +14,9 @@
     </style>
   </head>
   <body>
-    <div id="root">
-      <div id="bg"></div>
-      <div id="selection"></div>
+    <div id="root" role="application" aria-label="Select an area of the screen" aria-describedby="hint">
+      <div id="bg" aria-hidden="true"></div>
+      <div id="selection" aria-hidden="true"></div>
       <div id="hint">Drag to select. Esc to cancel.</div>
     </div>
     <script type="module" src="overlay.ts"></script>
