@@ -272,19 +272,10 @@ function updateTestInfo(provider: 'openai' | 'anthropic', info: { lastTested?: n
     message += ` • ${timeAgo}`;
     
     infoEl.textContent = message;
-    infoEl.className = 'test-info';
-    infoEl.style.color = info.lastTestStatus === 'success' ? '#2e7d32' : '#c62828';
-    infoEl.style.backgroundColor = info.lastTestStatus === 'success' ? '#e8f5e9' : '#ffebee';
-    infoEl.style.borderLeft = `3px solid ${info.lastTestStatus === 'success' ? '#2e7d32' : '#c62828'}`;
-    infoEl.style.padding = '8px 12px';
-    infoEl.style.whiteSpace = 'pre-line';
+    infoEl.className = `test-info ${info.lastTestStatus === 'success' ? 'is-ok' : 'is-error'}`;
   } else {
     infoEl.textContent = '';
-    infoEl.style.color = '';
-    infoEl.style.backgroundColor = '';
-    infoEl.style.borderLeft = '';
-    infoEl.style.padding = '';
-    infoEl.style.whiteSpace = '';
+    infoEl.className = 'test-info';
   }
 }
 
@@ -1256,25 +1247,23 @@ async function updateContextPreview(workspaceRoot: string | null): Promise<void>
       // Secrets warning
       let secretsWarning = '';
       if (preview.secrets && preview.secrets.hasSecrets) {
-        const riskColor = preview.secrets.riskLevel === 'high' ? '#c62828' : 
-                          preview.secrets.riskLevel === 'medium' ? '#f57c00' : '#f9a825';
         const riskIcon = preview.secrets.riskLevel === 'high' ? '🔴' : 
                          preview.secrets.riskLevel === 'medium' ? '🟠' : '🟡';
         secretsWarning = `
-          <div style="margin-top: 12px; padding: 10px; background: #fff3cd; border-left: 3px solid ${riskColor}; border-radius: 4px; font-size: 12px;">
-            <div style="font-weight: 600; color: ${riskColor}; margin-bottom: 4px;">
+          <div class="preview-alert preview-alert-warn">
+            <div class="preview-alert-title${preview.secrets.riskLevel === 'high' ? ' is-high' : ''}">
               ${riskIcon} Security Warning: ${preview.secrets.matches.length} potential secret(s) detected
             </div>
-            <div style="color: #856404; margin-bottom: 4px;">
+            <div style="margin-bottom: 4px;">
               Risk level: <strong>${preview.secrets.riskLevel.toUpperCase()}</strong>
             </div>
-            <div style="color: #856404; font-size: 11px;">
+            <div class="preview-alert-detail">
               • High risk: ${preview.secrets.summary.high}<br>
               • Medium risk: ${preview.secrets.summary.medium}<br>
               • Low risk: ${preview.secrets.summary.low}
             </div>
             ${preview.secrets.matches.length > 0 ? `
-              <div style="margin-top: 6px; padding-top: 6px; border-top: 1px solid #ffc107; color: #856404; font-size: 11px;">
+              <div class="preview-alert-section">
                 <strong>Top matches:</strong><br>
                 ${preview.secrets.matches.slice(0, 3).map(m => 
                   `• ${escapeHtml(m.file)}:${m.line} - ${escapeHtml(m.description)}`
@@ -1282,7 +1271,7 @@ async function updateContextPreview(workspaceRoot: string | null): Promise<void>
                 ${preview.secrets.matches.length > 3 ? `<br>... and ${preview.secrets.matches.length - 3} more` : ''}
               </div>
             ` : ''}
-            <div style="margin-top: 6px; padding-top: 6px; border-top: 1px solid #ffc107; color: #856404; font-size: 11px;">
+            <div class="preview-alert-section">
               <strong>⚠️ Review your exclusions</strong> to ensure sensitive files are not included.
             </div>
           </div>
@@ -1305,12 +1294,12 @@ async function updateContextPreview(workspaceRoot: string | null): Promise<void>
     console.error('Failed to update context preview:', error);
     contextPreview.style.display = 'block';
     previewContent.innerHTML = `
-      <div style="padding: 10px; background: #ffebee; border-left: 3px solid #c62828; border-radius: 4px; font-size: 12px; color: #c62828;">
-        <div style="font-weight: 600; margin-bottom: 4px;">⚠️ Failed to load preview</div>
-        <div style="color: #c62828;">
+      <div class="preview-alert preview-alert-error">
+        <div class="preview-alert-title">⚠️ Failed to load preview</div>
+        <div>
           ${error instanceof Error ? escapeHtml(error.message) : 'Unknown error occurred'}
         </div>
-        <div style="margin-top: 6px; padding-top: 6px; border-top: 1px solid #ef9a9a; color: #c62828; font-size: 11px;">
+        <div class="preview-alert-section">
           Check your source configuration and try again.
         </div>
       </div>

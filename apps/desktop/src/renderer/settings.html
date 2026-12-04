@@ -574,8 +574,9 @@
         line-height: 1.5;
       }
       .test-info:empty { display: none; }
-      /* settings.ts writes a 3px border-left inline; keep the tint, drop the stripe */
-      .test-info[style*="border-left"] { border-left: 0 !important; }
+      .test-info.is-ok, .test-info.is-error { white-space: pre-line; }
+      .test-info.is-ok { background: var(--ok-bg); color: var(--ok); }
+      .test-info.is-error { background: var(--sev-high-bg); color: var(--sev-high); }
 
       /* ---------- Context sources and exclusions ---------- */
       .context-sources-list:not(:empty) { margin-bottom: 4px; }
@@ -646,9 +647,21 @@
         color: var(--ink);
         font-size: 11px;
       }
-      /* Risk notices built by settings.ts use 3px left stripes and #666 text */
-      #preview-content div[style*="border-left"] { border-left: 0 !important; border-radius: var(--radius) !important; }
+      /* Source and file lists built by settings.ts use #666 text */
       #preview-content div[style*="#666"] { color: var(--ink-2) !important; }
+      /* Risk and error notices in the preview */
+      .preview-alert { padding: 10px; border-radius: var(--radius); font-size: 12px; }
+      .preview-alert-warn { margin-top: 12px; background: var(--sev-med-bg); color: var(--sev-med); }
+      .preview-alert-error { background: var(--sev-high-bg); color: var(--sev-high); }
+      .preview-alert-title { margin-bottom: 4px; font-weight: 600; }
+      .preview-alert-title.is-high { color: var(--sev-high); }
+      .preview-alert-detail { font-size: 11px; }
+      .preview-alert-section {
+        margin-top: 6px;
+        padding-top: 6px;
+        border-top: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+        font-size: 11px;
+      }
 
       .prompt-toolbar {
         display: flex;
@@ -875,25 +888,15 @@
         /* Inline colours written by settings.ts. Values set through element.style
            serialise as rgb(), markup strings keep their hex, so match both. */
         .source-item { background: var(--surface) !important; }
-        .test-info[style*="#e8f5e9"], .test-info[style*="232, 245, 233"],
         .repo-auth-status[style*="#e8f5e9"], .repo-auth-status[style*="232, 245, 233"] {
           background: var(--ok-bg) !important; color: var(--ok) !important;
         }
-        .test-info[style*="#ffebee"], .test-info[style*="255, 235, 238"],
         .repo-auth-status[style*="#ffebee"], .repo-auth-status[style*="255, 235, 238"] {
           background: var(--sev-high-bg) !important; color: var(--sev-high) !important;
         }
         .repo-auth-status[style*="#fff3cd"], .repo-auth-status[style*="255, 243, 205"] {
           background: var(--sev-med-bg) !important; color: var(--sev-med) !important;
         }
-        #preview-content div[style*="#fff3cd"] { background: var(--sev-med-bg) !important; }
-        #preview-content div[style*="#856404"],
-        #preview-content div[style*="#f57c00"],
-        #preview-content div[style*="#f9a825"] { color: var(--sev-med) !important; }
-        #preview-content div[style*="#ffc107"] { border-top-color: rgba(232, 183, 104, 0.3) !important; }
-        #preview-content div[style*="#ffebee"] { background: var(--sev-high-bg) !important; }
-        #preview-content div[style*="#c62828"] { color: var(--sev-high) !important; }
-        #preview-content div[style*="#ef9a9a"] { border-top-color: rgba(244, 153, 143, 0.3) !important; }
       }
     </style>
   </head>
