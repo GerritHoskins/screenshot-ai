@@ -1193,6 +1193,13 @@ function setupFeedback() {
     event.stopPropagation();
     closeFeedbackPopover(true);
   });
+  // The popover is not modal: tabbing past its last control (or back past its
+  // first) closes it rather than leaving it open behind the focused element.
+  feedbackPopover?.addEventListener('focusout', event => {
+    const next = event.relatedTarget as Node | null;
+    if (!next || feedbackPopover?.contains(next) || feedbackNegativeBtn?.contains(next)) return;
+    closeFeedbackPopover(false);
+  });
   feedbackSubmitBtn?.addEventListener('click', async () => {
     const reason = selectedReason();
     const comment = feedbackOther?.value.trim().slice(0, 500) ?? '';
