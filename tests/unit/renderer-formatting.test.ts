@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildReportMarkdown,
+  collectExtraFields,
+  extraFieldsMarkdown,
+  fieldLabel,
+  renderExtraFields,
   confidenceLevel,
   describeError,
   describeShield,
@@ -137,5 +141,62 @@ describe('describeShield', () => {
     expect(describeShield({ status: 'sent-uncovered', found: 2, covered: 1 })).toBe('2 found, 1 covered');
     expect(describeShield({ status: 'unchecked', found: 0, covered: 0 })).toBe('Not run (scan unavailable)');
     expect(describeShield({ status: 'unchecked', found: 0, covered: 2 })).toBe('Not run · 2 areas covered by you');
+  });
+});
+
+describe('fields from custom prompts', () => {
+  // The shape a tagging prompt returns: none of the standard answer, summary or text fields.
+  const tagging = {
+    tags: { subject: ['no_humans', 'ui'], appearance: [], background: ['dark_background'] },
+    primary_tags: ['ui', 'screenshot'],
+    negative_tags: [],
+    caption: 'A dark UI screenshot.',
+    booru_format: 'no_humans, ui, dark_background',
+    naturalLanguage: '  Spaced text.  ',
+    confidence: 0.86,
+  };
+
+  it('labels snake_case and camelCase keys', () => {
+    expect(fieldLabel('natural_language')).toBe('Natural language');
+    expect(fieldLabel('naturalLanguage')).toBe('Natural language');
+    expect(fieldLabel('booru-format')).toBe('Booru format');
+    expect(fieldLabel('tags')).toBe('Tags');
+  });
+
+  it('collects text, lists and groups in order, skipping standard and empty fields', () => {
+    expect(collectExtraFields(tagging)).toEqual([
+      { key: 'tags', label: 'Tags', kind: 'groups', groups: [{ label: 'Subject', items: ['no_humans', 'ui'] }, { label: 'Background', items: ['dark_background'] }] },
+      { key: 'primary_tags', label: 'Primary tags', kind: 'list', items: ['ui', 'screenshot'] },
+      { key: 'caption', label: 'Caption', kind: 'text', text: 'A dark UI screenshot.' },
+      { key: 'booru_format', label: 'Booru format', kind: 'text', text: 'no_humans, ui, dark_background' },
+      { key: 'naturalLanguage', label: 'Natural language', kind: 'text', text: 'Spaced text.' },
+    ]);
+  });
+
+  it('finds nothing extra in a standard result, and tolerates non-objects', () => {
+    expect(collectExtraFields({ answer: 'A', summary: 'S', issues: [], uxCritique: [], text: 'T', codeBlocks: [], confidence: 1 })).toEqual([]);
+    expect(collectExtraFields(null)).toEqual([]);
+    expect(collectExtraFields(['a'])).toEqual([]);
+  });
+
+  it('leaves nested structures to the JSON tab', () => {
+    expect(collectExtraFields({ nested: { deep: { deeper: ['x'] } }, mixed: ['a', { b: 1 }], flag: true, count: 3 })).toEqual([]);
+  });
+
+  it('renders sections with escaped content and copyable blocks', () => {
+    const html = renderExtraFields(collectExtraFields({ caption: '<b>bold</b>', list: ['a', 'b'], groups: { 'x<y': ['<i>'] } }));
+    expect(html).toContain('<h3 class="section-title">Caption</h3><div class="code-block"><pre><code>&lt;b&gt;bold&lt;/b&gt;</code></pre></div>');
+    expect(html).toContain('<h3 class="section-title">List</h3><div class="code-block"><pre><code>a, b</code></pre></div>');
+    expect(html).toContain('<dl class="field-groups"><div class="field-group"><dt>X&lt;y</dt><dd>&lt;i&gt;</dd></div></dl>');
+    expect(html).not.toContain('<b>');
+    expect(renderExtraFields([])).toBe('');
+  });
+
+  it('includes the extra fields in the Markdown report', () => {
+    const report = buildReportMarkdown({ data: tagging as never });
+    expect(report).toContain('## Tags\n\n- **Subject:** no_humans, ui\n- **Background:** dark_background');
+    expect(report).toContain('## Primary tags\n\nui, screenshot');
+    expect(report).toContain('## Caption\n\nA dark UI screenshot.');
+    expect(extraFieldsMarkdown([])).toEqual([]);
   });
 });
