@@ -47,6 +47,29 @@ export interface McpStatus {
   error: string | null;
 }
 
+/** One row of the run history list. Mirrors HistorySummary in src/history/store.ts. */
+export interface HistorySummary {
+  id: string;
+  createdAt: number;
+  title: string;
+  issueCount: number;
+  provider: string;
+  model: string;
+}
+
+/** A stored run: the analysis text and run details, never the image. */
+export interface HistoryEntry extends HistorySummary {
+  response: AIResponse<ScreenshotAnalysis>;
+  sent: { contextFiles: number; files?: string[]; customPrompt: boolean } | null;
+}
+
+export interface HistoryState {
+  /** False when the user turned history off; existing entries stay until cleared. */
+  enabled: boolean;
+  /** Newest first. */
+  entries: HistorySummary[];
+}
+
 /** Secret shield settings and engine availability, from apps/desktop/src/main/shield.ts. */
 export interface ShieldStatus {
   enabled: boolean;
@@ -79,6 +102,14 @@ export interface ExposedAPI {
   };
   feedback: {
     submit: (positive: boolean, details?: FeedbackDetails) => Promise<void>;
+  };
+  history: {
+    list: () => Promise<HistoryState>;
+    /** Null when the entry no longer exists. */
+    get: (id: string) => Promise<HistoryEntry | null>;
+    remove: (id: string) => Promise<HistoryState>;
+    clear: () => Promise<HistoryState>;
+    setEnabled: (enabled: boolean) => Promise<HistoryState>;
   };
   settings: {
     getApiKeyStatus: (provider: 'openai' | 'anthropic') => Promise<{ hasKey: boolean; masked: string | null }>;
@@ -225,6 +256,13 @@ const api: ExposedAPI = {
   },
   feedback: {
     submit: (positive, details) => submitFeedback(positive, details),
+  },
+  history: {
+    list: () => ipcRenderer.invoke("history:list"),
+    get: (id) => ipcRenderer.invoke("history:get", id),
+    remove: (id) => ipcRenderer.invoke("history:delete", id),
+    clear: () => ipcRenderer.invoke("history:clear"),
+    setEnabled: (enabled) => ipcRenderer.invoke("history:setEnabled", enabled),
   },
   settings: {
     getApiKeyStatus: (provider) => ipcRenderer.invoke("settings:getApiKeyStatus", provider),
