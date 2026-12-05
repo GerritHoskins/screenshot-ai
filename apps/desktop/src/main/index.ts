@@ -12,6 +12,7 @@ import { hardenWindow, isTrustedIpcSender, validateDesktopIpcArgs, SECURE_WEB_PR
 import type { AIResponse, ScreenshotAnalysis } from "@shared-types/ai-response";
 import { shieldCapture, type ShieldSummary } from "./shield";
 import { initAgentServer, stopAgentServer, McpToolError, AGENT_BUSY_MESSAGE, type AgentBridge } from "./mcp";
+import { recordRun, registerHistoryHandlers } from "./history";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -190,6 +191,8 @@ async function runAnalysis(image: Buffer, feedback: 'positive' | 'negative' | nu
         lastFeedbackDetails = null;
       }
       mainWindow?.webContents.send("analysis:result", { ...response, sent: currentService.lastSent });
+      // Text and run details only; the image is never written to disk.
+      recordRun(response, currentService.lastSent);
       return response;
     }
 
@@ -357,6 +360,7 @@ app.commandLine.appendSwitch('disable-features', 'VizDisplayCompositor');
 app.whenReady().then(async () => {
   // Register settings handlers
   registerSettingsHandlers(rendererDirectory);
+  registerHistoryHandlers(rendererDirectory, () => mainWindow);
   
 
   // Log user data + preload path to help diagnose missing logs/preload issues
