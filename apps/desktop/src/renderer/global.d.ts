@@ -11,6 +11,9 @@ export type {
   AnalysisProcessingPayload,
   AnalysisErrorPayload,
   McpStatus,
+  HistorySummary,
+  HistoryEntry,
+  HistoryState,
 } from '../preload/index';
 
 declare global {

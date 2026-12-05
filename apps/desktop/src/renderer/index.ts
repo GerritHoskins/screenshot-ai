@@ -24,6 +24,8 @@ import {
   type ErrorAction,
   type NormalizedIssue,
 } from "./utils/formatting";
+import { setupHistoryPanel, type HistoryApi, type HistoryPanel } from "./history-panel";
+import type { HistoryEntry } from "../preload/index";
 
 // ============================================================================
 // API shape
@@ -59,6 +61,7 @@ interface RendererApi {
     submitFeedback?(positive: boolean): Promise<unknown>;
   };
   feedback?: { submit(positive: boolean, details?: FeedbackDetails): Promise<unknown> };
+  history?: HistoryApi;
   settings: {
     get(key?: string): Promise<unknown>;
     getApiKeyStatus(provider: Provider): Promise<{ hasKey: boolean }>;
@@ -162,6 +165,8 @@ interface RunMeta {
   width?: number;
   height?: number;
   capturedAt?: number;
+  /** Set when the result on screen was reopened from history: when that run finished. */
+  historyAt?: number;
 }
 
 let phase: Phase = 'idle';
@@ -185,6 +190,7 @@ let filterSeverity: 'all' | 'high' | 'medium' | 'low' = 'all';
 let sortMode: 'severity' | 'type' = 'severity';
 let allExpanded = false;
 let popoverReturnFocus: HTMLElement | null = null;
+let historyPanel: HistoryPanel | null = null;
 let viewerReturnFocus: HTMLElement | null = null;
 
 const SCREENSHOT_DATA_URL = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
@@ -226,9 +232,14 @@ function updateControls() {
   // In the error view the panel owns the retry action, so the status-bar duplicate steps aside.
   if (phase === 'error' && document.activeElement === runAgainBtn) byId('error-title')?.focus();
   runAgainBtn.hidden = phase === 'error';
-  runAgainBtn.disabled = busy || retryBlocked() || !(currentScreenshot || lastResult);
+  // A run reopened from history has no image to send again, and feedback would land on a different run.
+  const fromHistory = showingResult && !!runMeta.historyAt;
+  historyPanel?.setBusy(busy);
+  runAgainBtn.disabled = busy || retryBlocked() || fromHistory || !(currentScreenshot || lastResult);
   // Say where Run again sends the image: it's the one action that leaves the machine without a new capture.
-  const sendTarget = `Sends the same image again to ${providerLabel(settingsProvider ?? runMeta.provider) || 'your AI provider'}.`;
+  const sendTarget = fromHistory
+    ? 'Screenshots are not kept in history. Capture again to run a new analysis.'
+    : `Sends the same image again to ${providerLabel(settingsProvider ?? runMeta.provider) || 'your AI provider'}.`;
   runAgainBtn.title = sendTarget;
   captureBtn.title = `Capture a region and send it to ${providerLabel(settingsProvider) || 'your AI provider'} after a local secret check.`;
   const runAgainDesc = byId('run-again-desc');
@@ -238,7 +249,7 @@ function updateControls() {
     closeExportMenu(false);
     closeFeedbackPopover(false);
   }
-  if (feedbackButtons) feedbackButtons.hidden = !showingResult;
+  if (feedbackButtons) feedbackButtons.hidden = !showingResult || fromHistory;
   if (cancelBtn) {
     const hide = phase !== 'analyzing';
     if (hide && document.activeElement === cancelBtn) (runAgainBtn.disabled ? captureBtn : runAgainBtn).focus();
@@ -370,6 +381,7 @@ function renderRunMeta() {
     ['Tokens', hasTokens ? formatTokens(meta.promptTokens!, meta.completionTokens!) : undefined, true],
     ['Image', meta.width && meta.height ? `${meta.width} × ${meta.height}` : undefined, true],
     ['Captured', meta.capturedAt ? new Date(meta.capturedAt).toLocaleTimeString() : undefined, true],
+    ['Saved', meta.historyAt ? new Date(meta.historyAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : undefined, true],
   ];
   screenshotMetadata.replaceChildren(...rows.filter(([, value]) => value).map(([label, value, mono]) => {
     const row = document.createElement('div');
@@ -632,7 +644,7 @@ function onProcessing(payload: ProcessingPayload) {
   if (payload.screenshotDataUrl) receiveScreenshot(payload.screenshotDataUrl);
   const provider = payload.provider ?? settingsProvider;
   const model = payload.model ?? settingsModel;
-  runMeta = { ...runMeta, sendState: 'sending', sent: undefined, provider, model, durationMs: undefined, promptTokens: undefined, completionTokens: undefined };
+  runMeta = { ...runMeta, sendState: 'sending', sent: undefined, provider, model, durationMs: undefined, promptTokens: undefined, completionTokens: undefined, historyAt: undefined };
   renderRunMeta();
   resetResultPanels();
   showView('results');
@@ -669,6 +681,17 @@ function onResult(response: ResultPayload) {
     return;
   }
   renderResult(response);
+}
+
+/** Show a run reopened from history. It has no image: only the answer and its run details were stored. */
+function showHistoryEntry(entry: HistoryEntry) {
+  if (phase === 'capturing' || phase === 'analyzing') return;
+  currentScreenshot = null;
+  setPreview(null);
+  const emptyText = screenshotPreview?.querySelector('.empty-state-text');
+  if (emptyText) emptyText.textContent = 'Screenshots are not kept in history';
+  runMeta = { historyAt: entry.createdAt, sent: entry.sent };
+  renderResult({ ...entry.response, sent: entry.sent }, 'From history');
 }
 
 function renderResult(response: ResultPayload, statusOverride?: string) {
@@ -1432,7 +1455,7 @@ function cancelFromShortcut(event: KeyboardEvent): boolean {
   if (event.key !== 'Escape' || phase !== 'analyzing' || event.defaultPrevented) return false;
   if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || isShortcutExempt(event.target)) return false;
   // An open menu or popover owns Escape even when focus has wandered outside it.
-  if (isExportMenuOpen() || (feedbackPopover && !feedbackPopover.hidden)) return false;
+  if (isExportMenuOpen() || (feedbackPopover && !feedbackPopover.hidden) || historyPanel?.isOpen()) return false;
   if (!cancelBtn || cancelBtn.hidden || cancelBtn.disabled) return false;
   event.preventDefault();
   cancelBtn.click();
@@ -1526,7 +1549,7 @@ function restoreLastResult(): boolean {
     currentScreenshot = screenshot;
     setPreview(screenshot);
     runMeta = { ...stored.view.meta };
-    renderResult(stored.result);
+    renderResult(stored.result, stored.view.meta.historyAt ? 'From history' : undefined);
     return true;
   } catch {
     return false;
@@ -1544,6 +1567,7 @@ function initialize() {
   setupExportMenu();
   setupFeedback();
   setupScreenshotViewer();
+  if (api.history) historyPanel = setupHistoryPanel({ api: api.history, onOpen: showHistoryEntry, showToast });
   setupKeyboardShortcuts();
   setupEventListeners();
 
