@@ -148,6 +148,8 @@ describe('deriveHistoryTitle', () => {
     expect(deriveHistoryTitle({ summary: ['- First point', 'Second'] })).toBe('First point');
     expect(deriveHistoryTitle({ summary: { text: 'Object summary' } })).toBe('Object summary');
     expect(deriveHistoryTitle({ text: 'Extracted text' })).toBe('Extracted text');
+    expect(deriveHistoryTitle({ tags: { subject: ['ui'] }, booru_format: 'ui, dark', caption: 'A dark UI screenshot.' })).toBe('A dark UI screenshot.');
+    expect(deriveHistoryTitle({ tags: {}, booru_format: 'ui, dark' })).toBe('ui, dark');
     expect(deriveHistoryTitle({})).toBe('Untitled analysis');
     expect(deriveHistoryTitle(null)).toBe('Untitled analysis');
   });

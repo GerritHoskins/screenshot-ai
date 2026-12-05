@@ -759,6 +759,12 @@
       }
       .extracted { max-width: 70ch; margin-top: 28px; }
       .extracted .section-title { margin-top: 0; }
+      /* Grouped fields from custom prompts, e.g. tag categories */
+      .field-groups { margin: 0; border: 1px solid var(--border); border-radius: var(--radius); font-size: 13px; }
+      .field-group { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; padding: 7px 10px; }
+      .field-group + .field-group { border-top: 1px solid var(--border); }
+      .field-group dt { color: var(--ink-3); }
+      .field-group dd { margin: 0; color: var(--ink); font-family: var(--font-mono); font-size: 12px; overflow-wrap: anywhere; user-select: text; }
 
       /* Code */
       .inline-code {

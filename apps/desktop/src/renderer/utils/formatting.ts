@@ -324,6 +324,84 @@ export function summaryToText(summary: unknown): string {
   return '';
 }
 
+// ============================================================================
+// Fields from custom prompts
+// ============================================================================
+
+/** Fields the result views already show (or that are not content). Anything else came from a custom prompt. */
+const STANDARD_FIELDS = new Set(['answer', 'summary', 'issues', 'uxCritique', 'text', 'codeBlocks', 'confidence']);
+
+/** One labelled group inside a grouped field, such as a tag category. */
+export interface ExtraFieldGroup { label: string; items: string[] }
+
+/** A top-level field the standard views don't know: plain text, a flat list, or labelled groups of lists. */
+export type ExtraField =
+  | { key: string; label: string; kind: 'text'; text: string }
+  | { key: string; label: string; kind: 'list'; items: string[] }
+  | { key: string; label: string; kind: 'groups'; groups: ExtraFieldGroup[] };
+
+/** "natural_language" and "naturalLanguage" both read "Natural language". */
+export function fieldLabel(key: string): string {
+  const words = key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').trim().toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+function scalarItems(value: unknown): string[] | null {
+  if (!Array.isArray(value)) return null;
+  if (!value.every(item => typeof item === 'string' || typeof item === 'number')) return null;
+  return value.map(item => String(item).trim()).filter(Boolean);
+}
+
+/**
+ * Collect what a custom prompt returned outside the standard schema, in the model's own order.
+ * Deeper structures are left to the JSON tab.
+ */
+export function collectExtraFields(data: unknown): ExtraField[] {
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) return [];
+  const fields: ExtraField[] = [];
+  for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
+    if (STANDARD_FIELDS.has(key)) continue;
+    const label = fieldLabel(key);
+    if (typeof value === 'string') {
+      if (value.trim()) fields.push({ key, label, kind: 'text', text: value.trim() });
+      continue;
+    }
+    const items = scalarItems(value);
+    if (items) {
+      if (items.length) fields.push({ key, label, kind: 'list', items });
+      continue;
+    }
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) continue;
+    const groups: ExtraFieldGroup[] = [];
+    for (const [name, entry] of Object.entries(value as Record<string, unknown>)) {
+      const groupItems = typeof entry === 'string' ? (entry.trim() ? [entry.trim()] : []) : scalarItems(entry);
+      if (groupItems?.length) groups.push({ label: fieldLabel(name), items: groupItems });
+    }
+    if (groups.length) fields.push({ key, label, kind: 'groups', groups });
+  }
+  return fields;
+}
+
+/** Extra fields as result sections: text and lists as copyable blocks, groups as a labelled table. */
+export function renderExtraFields(fields: ExtraField[]): string {
+  return fields.map(field => {
+    const title = `<h3 class="section-title">${escapeHtml(field.label)}</h3>`;
+    if (field.kind === 'text') return `<section class="extracted">${title}${renderCodeBlock(field.text)}</section>`;
+    if (field.kind === 'list') return `<section class="extracted">${title}${renderCodeBlock(field.items.join(', '))}</section>`;
+    const rows = field.groups.map(group => `<div class="field-group"><dt>${escapeHtml(group.label)}</dt><dd>${escapeHtml(group.items.join(', '))}</dd></div>`).join('');
+    return `<section class="extracted">${title}<dl class="field-groups">${rows}</dl></section>`;
+  }).join('');
+}
+
+/** Extra fields as Markdown sections for the report. */
+export function extraFieldsMarkdown(fields: ExtraField[]): string[] {
+  return fields.map(field => {
+    if (field.kind === 'text') return `## ${field.label}\n\n${field.text}`;
+    if (field.kind === 'list') return `## ${field.label}\n\n${field.items.join(', ')}`;
+    return `## ${field.label}\n\n${field.groups.map(group => `- **${group.label}:** ${group.items.join(', ')}`).join('\n')}`;
+  });
+}
+
 function fenceFor(content: string): string {
   const longest = Math.max(2, ...(content.match(/`+/g) ?? []).map(run => run.length));
   return '`'.repeat(longest + 1);
@@ -389,6 +467,7 @@ export function buildReportMarkdown(response: ReportInput): string {
     const fence = fenceFor(block.code);
     parts.push(`${fence}${/^[\w+#.-]+$/.test(block.language ?? '') ? block.language : ''}\n${block.code}\n${fence}`);
   }
+  parts.push(...extraFieldsMarkdown(collectExtraFields(data)));
   return `${parts.join('\n\n')}\n`;
 }
 

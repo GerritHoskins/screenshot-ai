@@ -62,8 +62,11 @@ export function deriveHistoryTitle(data: unknown): string {
     Array.isArray(summary) ? summary.map(item => (isRecord(item) ? item.text ?? item.content : item)).find(item => typeof item === 'string') : undefined,
     isRecord(summary) ? summary.text ?? summary.content ?? summary.summary : summary,
     source.text,
+    // Custom prompts return their own fields: prefer a caption-like one, else the first text field.
+    source.caption, source.description, source.natural_language,
+    ...Object.values(source).filter(value => typeof value === 'string'),
   ];
-  const title = candidates.map(firstLine).find(Boolean) ?? 'Untitled analysis';
+  const title = candidates.map(firstLine).find(Boolean) ?? UNTITLED;
   return title.length > HISTORY_TITLE_MAX_LENGTH ? `${title.slice(0, HISTORY_TITLE_MAX_LENGTH - 1).trimEnd()}…` : title;
 }
 
@@ -78,8 +81,12 @@ function isEntry(value: unknown): value is HistoryEntry {
     && isRecord(value.response) && value.response.success === true && isRecord(value.response.data);
 }
 
+const UNTITLED = 'Untitled analysis';
+
 function toSummary(entry: HistoryEntry): HistorySummary {
-  const { id, createdAt, title, issueCount, provider, model } = entry;
+  const { id, createdAt, issueCount, provider, model } = entry;
+  // Entries stored before a field was recognised get a second chance at a real title.
+  const title = entry.title === UNTITLED ? deriveHistoryTitle(entry.response.data) : entry.title;
   return { id, createdAt, title, issueCount, provider, model };
 }
 

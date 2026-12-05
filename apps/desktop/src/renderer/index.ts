@@ -1,6 +1,7 @@
 import type { AIResponse, ScreenshotAnalysis } from "@shared-types/ai-response";
 import {
   buildReportMarkdown,
+  collectExtraFields,
   confidenceLevel,
   describeError,
   describeShield,
@@ -19,6 +20,7 @@ import {
   normalizeNote,
   providerLabel,
   renderCodeBlock,
+  renderExtraFields,
   resolveRetryAfter,
   summaryToText,
   type ErrorAction,
@@ -842,6 +844,9 @@ function renderSummaryTab(analysis: ScreenshotAnalysis) {
   if (codeBlocks.length) {
     html += `<section class="extracted"><h3 class="section-title">Code</h3>${codeBlocks.map(block => renderCodeBlock(block.code, /^[\w+#.-]+$/.test(block.language ?? '') ? block.language : '')).join('')}</section>`;
   }
+
+  // A custom prompt can return its own fields (tags, captions, …) instead of the standard ones.
+  html += renderExtraFields(collectExtraFields(analysis));
 
   content.innerHTML = html || emptyState('file-text', 'No answer in this result', 'The model returned no answer, summary or extracted text. The JSON tab shows the full response.');
   addCodeCopyButtons(content);
